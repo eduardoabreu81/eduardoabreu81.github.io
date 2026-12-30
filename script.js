@@ -134,6 +134,8 @@ if (banner && slides.length > 1) {
 /* ── project index ─────────────────────────────────────── */
 const entries = [...document.querySelectorAll(".entry")];
 const indexList = document.getElementById("index");
+const shelves = [...document.querySelectorAll(".shelf")];
+const runsWith = document.getElementById("runs");
 const chips = [...document.querySelectorAll(".chip")];
 const searchField = document.getElementById("search-field");
 const searchInput = document.getElementById("project-search");
@@ -152,6 +154,7 @@ const searchable = new Map(entries.map((entry) => {
   entry.querySelector(".entry-link")?.firstChild?.textContent ?? "",
   entry.querySelector(".entry-dek")?.textContent ?? "",
   entry.querySelector(".entry-cat")?.textContent ?? "",
+  entry.closest(".shelf")?.querySelector("h3").textContent ?? "",
   [...entry.querySelectorAll(".entry-panel p")].map((p) => p.textContent).join(" "),
   entry.dataset.repo
  ];
@@ -168,7 +171,7 @@ function sortEntries() {
   return a.querySelector(".entry-link").textContent.localeCompare(
    b.querySelector(".entry-link").textContent, "en", { sensitivity: "base" });
  });
- indexList.append(...ordered);
+ ordered.forEach((entry) => document.querySelector(`#${entry.dataset.category} .index`).append(entry));
 }
 
 function applyFilters() {
@@ -177,9 +180,15 @@ function applyFilters() {
  entries.forEach((entry) => {
   const areaMatches = area === "all" || entry.dataset.category === area;
   const textMatches = terms.every((term) => searchable.get(entry).includes(term));
-  const visible = areaMatches && textMatches;
+  const runs = !runsWith.value || entry.dataset.runs.split(" ").includes(runsWith.value);
+  const visible = areaMatches && textMatches && runs;
   entry.classList.toggle("is-hidden", !visible);
   if (visible) shown++;
+ });
+ shelves.forEach((shelf) => {
+  const left = shelf.querySelectorAll(".entry:not(.is-hidden)").length;
+  shelf.hidden = left === 0;
+  shelf.querySelector(".shelf-count").textContent = String(left);
  });
  chips.forEach((chip) => {
   const active = chip.dataset.filter === area;
@@ -193,8 +202,11 @@ function applyFilters() {
 
 chips.forEach((chip) => chip.addEventListener("click", () => {
  area = chip.dataset.filter;
+ // an address for each area, to share: .../#music
+ history.replaceState(null, "", area === "all" ? "#projects" : `#${area}`);
  applyFilters();
 }));
+runsWith.addEventListener("change", applyFilters);
 searchInput.addEventListener("input", applyFilters);
 searchClear.addEventListener("click", () => {
  searchInput.value = "";
@@ -203,6 +215,7 @@ searchClear.addEventListener("click", () => {
 });
 document.getElementById("reset-filters").addEventListener("click", () => {
  area = "all";
+ runsWith.value = "";
  searchInput.value = "";
  applyFilters();
  searchInput.focus();
@@ -219,8 +232,19 @@ indexList.addEventListener("click", (event) => {
  panel.hidden = open;
 });
 
+function areaFromAddress() {
+ const wanted = location.hash.slice(1);
+ if (!chips.some((chip) => chip.dataset.filter === wanted)) return;
+ area = wanted;
+ applyFilters();
+ document.getElementById("projects").scrollIntoView();
+}
+window.addEventListener("hashchange", areaFromAddress);
+
 searchField.hidden = false;
+document.getElementById("runs-field").hidden = false;
 sortEntries();
+areaFromAddress();
 applyFilters();
 
 /* ── live figures ──────────────────────────────────────────
